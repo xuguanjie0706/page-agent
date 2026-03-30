@@ -158,6 +158,13 @@ export interface AgentConfig extends LLMConfig {
 	 * @default 0.4
 	 */
 	stepDelay?: number
+
+	/**
+	 * Enable automatic failure analysis when a task fails.
+	 * If enabled, the agent will invoke an additional LLM step to analyze the failure.
+	 * @default true
+	 */
+	enableFailureAnalysis?: boolean
 }
 
 /**
@@ -277,13 +284,30 @@ export type AgentStatus = 'idle' | 'running' | 'completed' | 'error'
  */
 export type AgentActivity =
 	| { type: 'thinking' }
+	| { type: 'analyzing_failure' }
 	| { type: 'executing'; tool: string; input: unknown }
 	| { type: 'executed'; tool: string; input: unknown; output: string; duration: number }
 	| { type: 'retrying'; attempt: number; maxAttempts: number }
 	| { type: 'error'; message: string }
 
+/**
+ * Failure analysis result
+ */
+export interface FailureAnalysis {
+	/** High-level reason of failure */
+	reason: string
+	/** Detailed explanation */
+	details: string
+	/** Technical suggestions for developers */
+	suggestion: string
+}
+
 export interface ExecutionResult {
 	success: boolean
 	data: string
+	/** Status message (e.g., 'Maximum steps reached') */
+	message?: string
 	history: HistoricalEvent[]
+	/** Failure analysis if enabled and task failed */
+	analysis?: FailureAnalysis
 }

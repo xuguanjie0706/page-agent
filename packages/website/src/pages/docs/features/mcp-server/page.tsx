@@ -19,7 +19,7 @@ export default function McpServerPage() {
 				<div className="space-y-4">
 					<div className="p-4 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
 						<p className="text-sm text-blue-900 dark:text-blue-200 leading-7">
-							1. Install Page Agent Ext in Chrome.
+							1. Install page Agent EXT123 in Chrome.
 							<br />
 							2. Add the MCP server to your local agent client.
 							<br />
@@ -55,7 +55,7 @@ export default function McpServerPage() {
 				</Heading>
 
 				<p className="text-gray-700 dark:text-gray-300 leading-relaxed">
-					The Hub is the control center for communication between Page Agent Ext and external
+					The Hub is the control center for communication between page Agent EXT123 and external
 					callers.
 				</p>
 				<p className="text-gray-700 dark:text-gray-300 leading-relaxed">

@@ -1,4 +1,4 @@
-# Privacy Policy for Page Agent Extension
+# Privacy Policy for page Agent EXT123ension
 
 This document has moved. Please see our full **[Terms of Use & Privacy](../../docs/terms-and-privacy.md)**.
 

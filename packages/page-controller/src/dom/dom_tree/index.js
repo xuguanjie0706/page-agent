@@ -697,260 +697,109 @@ export default (
 			return false
 		}
 
-		/**
-		 * @edit add interactiveBlacklist interactiveWhitelist
-		 */
-		if (interactiveBlacklist.includes(element)) {
-			return false // Skip blacklisted elements
-		}
-		if (interactiveWhitelist.includes(element)) {
-			return true // Skip whitelisted elements
-		}
+		// 1. Blacklist/Whitelist (Absolute priority)
+		if (interactiveBlacklist.includes(element)) return false
+		if (interactiveWhitelist.includes(element)) return true
 
-		// Cache the tagName and style lookups
 		const tagName = element.tagName.toLowerCase()
+		if (tagName === 'html' || tagName === 'body') return false
+
+		// 2. Explicitly disabled check (Absolute rejection)
 		const style = getCachedComputedStyle(element)
-
-		// Define interactive cursors
-		const interactiveCursors = new Set([
-			'pointer', // Link/clickable elements
-			'move', // Movable elements
-			'text', // Text selection
-			'grab', // Grabbable elements
-			'grabbing', // Currently grabbing
-			'cell', // Table cell selection
-			'copy', // Copy operation
-			'alias', // Alias creation
-			'all-scroll', // Scrollable content
-			'col-resize', // Column resize
-			'context-menu', // Context menu available
-			'crosshair', // Precise selection
-			'e-resize', // East resize
-			'ew-resize', // East-west resize
-			'help', // Help available
-			'n-resize', // North resize
-			'ne-resize', // Northeast resize
-			'nesw-resize', // Northeast-southwest resize
-			'ns-resize', // North-south resize
-			'nw-resize', // Northwest resize
-			'nwse-resize', // Northwest-southeast resize
-			'row-resize', // Row resize
-			's-resize', // South resize
-			'se-resize', // Southeast resize
-			'sw-resize', // Southwest resize
-			'vertical-text', // Vertical text selection
-			'w-resize', // West resize
-			'zoom-in', // Zoom in
-			'zoom-out', // Zoom out
-		])
-
-		// Define non-interactive cursors
-		const nonInteractiveCursors = new Set([
-			'not-allowed', // Action not allowed
-			'no-drop', // Drop not allowed
-			'wait', // Processing
-			'progress', // In progress
-			'initial', // Initial value
-			'inherit', // Inherited value
-			//? Let's just include all potentially clickable elements that are not specifically blocked
-			// 'none',        // No cursor
-			// 'default',     // Default cursor
-			// 'auto',        // Browser default
-		])
-
-		/**
-		 * Checks if an element has an interactive pointer.
-		 *
-		 * @param {HTMLElement} element - The element to check.
-		 * @returns {boolean} Whether the element has an interactive pointer.
-		 */
-		function doesElementHaveInteractivePointer(element) {
-			if (element.tagName.toLowerCase() === 'html') return false
-
-			if (style?.cursor && interactiveCursors.has(style.cursor)) return true
-
+		if (
+			element.disabled ||
+			element.readOnly ||
+			element.inert ||
+			element.getAttribute('aria-disabled') === 'true' ||
+			element.getAttribute('disabled') !== null ||
+			style?.cursor === 'not-allowed'
+		) {
 			return false
 		}
 
-		let isInteractiveCursor = doesElementHaveInteractivePointer(element)
+		let score = 0
 
-		// Genius fix for almost all interactive elements
-		if (isInteractiveCursor) {
-			return true
-		}
+		// 3. Tag name weights
+		const highPriorityTags = new Set(['button', 'a', 'input', 'select', 'textarea'])
+		const midPriorityTags = new Set(['details', 'summary', 'label', 'option', 'optgroup'])
+		if (highPriorityTags.has(tagName)) score += 50
+		else if (midPriorityTags.has(tagName)) score += 30
 
-		const interactiveElements = new Set([
-			'a', // Links
-			'button', // Buttons
-			'input', // All input types (text, checkbox, radio, etc.)
-			'select', // Dropdown menus
-			'textarea', // Text areas
-			'details', // Expandable details
-			'summary', // Summary element (clickable part of details)
-			'label', // Form labels (often clickable)
-			'option', // Select options
-			'optgroup', // Option groups
-			'fieldset', // Form fieldsets (can be interactive with legend)
-			'legend', // Fieldset legends
-		])
-
-		// Define explicit disable attributes and properties
-		const explicitDisableTags = new Set([
-			'disabled', // Standard disabled attribute
-			// 'aria-disabled',      // ARIA disabled state
-			'readonly', // Read-only state
-			// 'aria-readonly',     // ARIA read-only state
-			// 'aria-hidden',       // Hidden from accessibility
-			// 'hidden',            // Hidden attribute
-			// 'inert',             // Inert attribute
-			// 'aria-inert',        // ARIA inert state
-			// 'tabindex="-1"',     // Removed from tab order
-			// 'aria-hidden="true"' // Hidden from screen readers
-		])
-
-		// handle inputs, select, checkbox, radio, textarea, button and make sure they are not cursor style disabled/not-allowed
-		if (interactiveElements.has(tagName)) {
-			// Check for non-interactive cursor
-			if (style?.cursor && nonInteractiveCursors.has(style.cursor)) {
-				return false
-			}
-
-			// Check for explicit disable attributes
-			for (const disableTag of explicitDisableTags) {
-				if (
-					element.hasAttribute(disableTag) ||
-					element.getAttribute(disableTag) === 'true' ||
-					element.getAttribute(disableTag) === ''
-				) {
-					return false
-				}
-			}
-
-			// Check for disabled property on form elements
-			if (element.disabled) {
-				return false
-			}
-
-			// Check for readonly property on form elements
-			if (element.readOnly) {
-				return false
-			}
-
-			// Check for inert property
-			if (element.inert) {
-				return false
-			}
-
-			return true
-		}
-
-		const role = element.getAttribute('role')
-		const ariaRole = element.getAttribute('aria-role')
-
-		// Check for contenteditable attribute
-		if (element.getAttribute('contenteditable') === 'true' || element.isContentEditable) {
-			return true
-		}
-
-		// Added enhancement to capture dropdown interactive elements
-		if (
-			element.classList &&
-			(element.classList.contains('button') ||
-				element.classList.contains('dropdown-toggle') ||
-				element.getAttribute('data-index') ||
-				element.getAttribute('data-toggle') === 'dropdown' ||
-				element.getAttribute('aria-haspopup') === 'true')
-		) {
-			return true
-		}
-
+		// 4. Role and Aria weights
+		const role = element.getAttribute('role')?.toLowerCase()
+		const ariaRole = element.getAttribute('aria-role')?.toLowerCase()
 		const interactiveRoles = new Set([
-			'button', // Directly clickable element
-			// 'link',            // Clickable link
-			'menu', // Menu container (ARIA menus)
-			'menubar', // Menu bar container
-			'menuitem', // Clickable menu item
-			'menuitemradio', // Radio-style menu item (selectable)
-			'menuitemcheckbox', // Checkbox-style menu item (toggleable)
-			'radio', // Radio button (selectable)
-			'checkbox', // Checkbox (toggleable)
-			'tab', // Tab (clickable to switch content)
-			'switch', // Toggle switch (clickable to change state)
-			'slider', // Slider control (draggable)
-			'spinbutton', // Number input with up/down controls
-			'combobox', // Dropdown with text input
-			'searchbox', // Search input field
-			'textbox', // Text input field
-			'listbox', // Selectable list
-			'option', // Selectable option in a list
-			'scrollbar', // Scrollable control
+			'button',
+			'link',
+			'menuitem',
+			'menuitemradio',
+			'menuitemcheckbox',
+			'radio',
+			'checkbox',
+			'tab',
+			'switch',
+			'slider',
+			'spinbutton',
+			'combobox',
+			'searchbox',
+			'textbox',
+			'listbox',
+			'option',
+			'scrollbar',
 		])
-
-		// Basic role/attribute checks
-		const hasInteractiveRole =
-			interactiveElements.has(tagName) ||
-			(role && interactiveRoles.has(role)) ||
-			(ariaRole && interactiveRoles.has(ariaRole))
-
-		if (hasInteractiveRole) return true
-
-		// check whether element has event listeners by window.getEventListeners
-		try {
-			if (typeof getEventListeners === 'function') {
-				const listeners = getEventListeners(element)
-				const mouseEvents = ['click', 'mousedown', 'mouseup', 'dblclick']
-				for (const eventType of mouseEvents) {
-					if (listeners[eventType] && listeners[eventType].length > 0) {
-						return true // Found a mouse interaction listener
-					}
-				}
-			}
-
-			const getEventListenersForNode =
-				element?.ownerDocument?.defaultView?.getEventListenersForNode ||
-				window.getEventListenersForNode
-			if (typeof getEventListenersForNode === 'function') {
-				const listeners = getEventListenersForNode(element)
-				const interactionEvents = [
-					'click',
-					'mousedown',
-					'mouseup',
-					'keydown',
-					'keyup',
-					'submit',
-					'change',
-					'input',
-					'focus',
-					'blur',
-				]
-				for (const eventType of interactionEvents) {
-					for (const listener of listeners) {
-						if (listener.type === eventType) {
-							return true // Found a common interaction listener
-						}
-					}
-				}
-			}
-			// Fallback: Check common event attributes if getEventListeners is not available (getEventListeners doesn't work in page.evaluate context)
-			const commonMouseAttrs = ['onclick', 'onmousedown', 'onmouseup', 'ondblclick']
-			for (const attr of commonMouseAttrs) {
-				if (element.hasAttribute(attr) || typeof element[attr] === 'function') {
-					return true
-				}
-			}
-		} catch (e) {
-			// console.warn(`Could not check event listeners for ${element.tagName}:`, e);
-			// If checking listeners fails, rely on other checks
+		if (interactiveRoles.has(role) || interactiveRoles.has(ariaRole)) {
+			score += 40
 		}
 
-		/**
-		 * @edit scrollable element detection
-		 */
-		if (isScrollableElement(element)) {
-			return true
+		// 5. Cursor weights
+		const interactiveCursors = new Set(['pointer', 'move', 'grab', 'grabbing', 'cell', 'crosshair'])
+		if (style?.cursor && interactiveCursors.has(style.cursor)) {
+			score += 40
 		}
 
-		return false
+		// 6. Attribute weights
+		if (element.hasAttribute('onclick') || typeof element.onclick === 'function') score += 40
+		if (element.getAttribute('contenteditable') === 'true' || element.isContentEditable) score += 50
+		if (element.getAttribute('aria-haspopup') === 'true') score += 30
+		if (element.getAttribute('data-index') || element.getAttribute('data-toggle')) score += 30
+
+		const tabIndex = element.getAttribute('tabindex')
+		if (tabIndex !== null && parseInt(tabIndex) >= 0) {
+			score += 30
+		}
+
+		// 7. Class keyword weights (regex to handle scopes and underscores)
+		const classRegex =
+			/(?:^|[-_])(button|btn|select|dropdown|menu|item|option|tree|node|cascader|toggle|link|clickable|entry|btn)(?:$|[-_]|\d)/i
+		if (
+			element.className &&
+			typeof element.className === 'string' &&
+			classRegex.test(element.className)
+		) {
+			score += 30
+		}
+
+		// 8. Event Listener Heuristics
+		const commonEventAttrs = [
+			'onmousedown',
+			'onmouseup',
+			'onkeydown',
+			'onkeyup',
+			'onsubmit',
+			'onchange',
+			'oninput',
+			'onfocus',
+			'onblur',
+		]
+		if (commonEventAttrs.some((attr) => element.hasAttribute(attr))) {
+			score += 20
+		}
+
+		// 9. Scrollable special case (usually want to interact with scrollable containers)
+		if (isScrollableElement(element)) return true
+
+		// Threshold score
+		return score >= 50
 	}
 
 	/**
@@ -1230,25 +1079,35 @@ export default (
 			typeof element.onclick === 'function'
 
 		// Check for semantic class names suggesting interactivity
-		const hasInteractiveClass = /\b(btn|clickable|menu|item|entry|link)\b/i.test(
-			element.className || ''
-		)
+		const hasInteractiveClass =
+			/(?:^|[-_])(button|btn|select|dropdown|menu|item|option|tree|node|cascader|toggle|link|clickable|entry|btn)(?:$|[-_]|\d)/i.test(
+				element.className || ''
+			)
 
 		// Determine whether the element is inside a known interactive container
 		const isInKnownContainer = Boolean(
 			element.closest('button,a,[role="button"],.menu,.dropdown,.list,.toolbar')
 		)
 
-		// Ensure the element has at least one visible child (to avoid marking empty wrappers)
+		// Ensure the element has at least one visible child or is a leaf node with substantial score
 		const hasVisibleChildren = [...element.children].some(isElementVisible)
+		const isInteractive = isInteractiveElement(element)
+
+		// Any element that scores high enough should be considered interactive without strict container rules
+		if (
+			isInteractive &&
+			(hasVisibleChildren || tagName === 'input' || tagName === 'button' || tagName === 'a')
+		) {
+			return true
+		}
 
 		// Avoid highlighting elements whose parent is <body> (top-level wrappers)
 		const isParentBody = element.parentElement && element.parentElement.isSameNode(document.body)
 
 		return (
-			(isInteractiveElement(element) || hasInteractiveAttributes || hasInteractiveClass) &&
-			hasVisibleChildren &&
-			isInKnownContainer &&
+			(isInteractive || hasInteractiveAttributes || hasInteractiveClass) &&
+			(hasVisibleChildren || element.textContent?.trim().length > 0) &&
+			(isInKnownContainer || isInteractive) &&
 			!isParentBody
 		)
 	}
@@ -1347,13 +1206,17 @@ export default (
 			// If checking listeners fails, rely on other checks
 		}
 
-		// if the element is not strictly interactive but appears clickable based on heuristic signals
-		if (isHeuristicallyInteractive(element)) {
+		// Debug indicator for the user (visible in browser console)
+		if (window.__PAGE_AGENT_DEBUG__) {
+			console.debug('[PageAgent-DOM-v2] Checking distinct:', tagName, element.className)
+		}
+
+		// If it has a significant interactive score, it's definitely a distinct interaction
+		if (isInteractiveElement(element)) {
 			return true
 		}
 
-		// Default to false: if it's interactive but doesn't match above,
-		// assume it triggers the same action as the parent.
+		// return false
 		return false
 	}
 	// --- End distinct interaction check ---

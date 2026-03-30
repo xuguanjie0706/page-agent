@@ -6,6 +6,8 @@
         { "path": "./packages/page-controller" },
         { "path": "./packages/ui" },
         { "path": "./packages/llms" },
+        { "path": "./packages/core" },
+        { "path": "./packages/mcp" },
         { "path": "./packages/page-agent" },
         { "path": "./packages/website" }
     ],

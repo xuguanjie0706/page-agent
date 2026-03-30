@@ -9,7 +9,7 @@
     "files": [
         "src/"
     ],
-    "description": "MCP server for controlling the browser via Page Agent extension",
+    "description": "MCP server for controlling the browser via page Agent EXT123ension",
     "keywords": [
         "page-agent",
         "mcp",

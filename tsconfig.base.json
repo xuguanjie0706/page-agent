@@ -20,6 +20,9 @@
         "noEmit": true,
         "jsx": "react-jsx",
         "allowImportingTsExtensions": true,
+        "paths": {
+            "zod/v4": ["./node_modules/zod"]
+        },
 
         /* Linting */
         "strict": true,

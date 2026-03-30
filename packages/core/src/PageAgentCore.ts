@@ -8,6 +8,7 @@ import type { BrowserState, PageController } from '@page-agent/page-controller'
 import chalk from 'chalk'
 import * as z from 'zod/v4'
 
+import FAILURE_ANALYST_PROMPT from './prompts/failure_analyst.md?raw'
 import SYSTEM_PROMPT from './prompts/system_prompt.md?raw'
 import { tools } from './tools'
 import type {
@@ -21,6 +22,7 @@ import type {
 	MacroToolInput,
 	MacroToolResult,
 } from './types'
+import type { FailureAnalysis } from './types'
 import { assert, fetchLlmsTxt, normalizeResponse, uid, waitFor } from './utils'
 
 export { tool, type PageAgentTool } from './tools'
@@ -97,14 +99,18 @@ export class PageAgentCore extends EventTarget {
 	constructor(config: PageAgentCoreConfig) {
 		super()
 
-		this.config = { ...config, maxSteps: config.maxSteps ?? 40 }
+		this.config = {
+			enableFailureAnalysis: true,
+			...config,
+			maxSteps: config.maxSteps ?? 40,
+		}
 
 		this.#llm = new LLM(this.config)
 		this.tools = new Map(tools)
 		this.pageController = config.pageController
 
 		// Listen to LLM retry events
-		this.#llm.addEventListener('retry', (e) => {
+		this.#llm.addEventListener('retry', (e: Event) => {
 			const { attempt, maxAttempts } = (e as CustomEvent).detail
 			this.#emitActivity({ type: 'retrying', attempt, maxAttempts })
 			// Also push to history for panel rendering
@@ -116,7 +122,7 @@ export class PageAgentCore extends EventTarget {
 			})
 			this.#emitHistoryChange()
 		})
-		this.#llm.addEventListener('error', (e) => {
+		this.#llm.addEventListener('error', (e: Event) => {
 			const error = (e as CustomEvent).detail.error as Error | InvokeError
 			if ((error as any)?.rawError?.name === 'AbortError') return
 			const message = String(error)
@@ -258,7 +264,7 @@ export class PageAgentCore extends EventTarget {
 
 				const result = await this.#llm.invoke(messages, macroTool, this.#abortController.signal, {
 					toolChoiceName: 'AgentOutput',
-					normalizeResponse: (res) => normalizeResponse(res, this.tools),
+					normalizeResponse: (res: any) => normalizeResponse(res, this.tools),
 				})
 
 				// assemble history
@@ -307,6 +313,9 @@ export class PageAgentCore extends EventTarget {
 						data: text,
 						history: this.history,
 					}
+					if (!success && this.config.enableFailureAnalysis) {
+						result.analysis = await this.#analyzeFailure()
+					}
 					await onAfterTask?.(this, result)
 					return result
 				}
@@ -323,7 +332,11 @@ export class PageAgentCore extends EventTarget {
 				const result: ExecutionResult = {
 					success: false,
 					data: errorMessage,
+					message: errorMessage,
 					history: this.history,
+				}
+				if (this.config.enableFailureAnalysis && !isAbortError) {
+					result.analysis = await this.#analyzeFailure()
 				}
 				await onAfterTask?.(this, result)
 				return result
@@ -338,7 +351,11 @@ export class PageAgentCore extends EventTarget {
 				const result: ExecutionResult = {
 					success: false,
 					data: errorMessage,
+					message: errorMessage,
 					history: this.history,
+				}
+				if (this.config.enableFailureAnalysis) {
+					result.analysis = await this.#analyzeFailure()
 				}
 				await onAfterTask?.(this, result)
 				return result
@@ -617,6 +634,77 @@ export class PageAgentCore extends EventTarget {
 		prompt += '</browser_state>\n\n'
 
 		return prompt
+	}
+
+	/**
+	 * Analyze failure using LLM
+	 */
+	async #analyzeFailure(): Promise<FailureAnalysis | undefined> {
+		try {
+			console.log(chalk.blue.bold('🔍 Analyzing failure...'))
+			this.#emitActivity({ type: 'analyzing_failure' })
+
+			const browserState = this.#states.browserState!
+			let historyText = ''
+			let stepIndex = 0
+			for (const event of this.history) {
+				if (event.type === 'step') {
+					stepIndex++
+					historyText += `Step ${stepIndex}:\nGoal: ${event.reflection.next_goal}\nAction: ${event.action.name}\nResult: ${event.action.output}\n\n`
+				} else if (event.type === 'observation') {
+					historyText += `Observation: ${event.content}\n\n`
+				} else if (event.type === 'error') {
+					historyText += `Error: ${event.message}\n\n`
+				}
+			}
+
+			const userPrompt = `
+<user_request>
+${this.task}
+</user_request>
+
+<agent_history>
+${historyText}
+</agent_history>
+
+<browser_state>
+${browserState.header}
+${browserState.content}
+${browserState.footer}
+</browser_state>
+`.trim()
+
+			const messages = [
+				{ role: 'system' as const, content: FAILURE_ANALYST_PROMPT },
+				{ role: 'user' as const, content: userPrompt },
+			]
+
+			const reportTool: Tool<FailureAnalysis, string> = {
+				description: 'Report the analysis of why the previous task failed.',
+				inputSchema: z.object({
+					reason: z.string().describe('Concise reason for failure'),
+					details: z.string().describe('Detailed technical explanation'),
+					suggestion: z.string().describe('Actionable suggestion for improvement'),
+				}),
+				execute: async (input: FailureAnalysis) => JSON.stringify(input),
+			}
+
+			const result = await this.#llm.invoke(
+				messages,
+				{ report_failure_analysis: reportTool },
+				this.#abortController.signal,
+				{
+					toolChoiceName: 'report_failure_analysis',
+				}
+			)
+
+			const analysis = result.toolCall.args as FailureAnalysis
+			console.log(chalk.green.bold('Analysis complete:'), analysis)
+			return analysis
+		} catch (error) {
+			console.error(chalk.red('Failed to analyze failure:'), error)
+			return undefined
+		}
 	}
 
 	#onDone(success = true) {

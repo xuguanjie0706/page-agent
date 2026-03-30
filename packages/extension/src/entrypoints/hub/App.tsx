@@ -49,8 +49,8 @@ export default function App() {
 				<div className="flex-1 overflow-y-auto px-5 py-4 space-y-6">
 					<div className="text-xs text-muted-foreground leading-relaxed space-y-2">
 						<p>
-							Page Agent Hub lets local apps (e.g. MCP servers) control the Page Agent extension via
-							WebSocket.
+							Page Agent Hub lets local apps (e.g. MCP servers) control the page Agent EXT123ension
+							via WebSocket.
 						</p>
 						<p>
 							Check out the official{' '}
