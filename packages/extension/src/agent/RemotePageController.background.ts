@@ -22,6 +22,15 @@ export function handlePageControlMessage(
 		return
 	}
 
+	if (action === 'heal_llm_request') {
+		debug('heal_llm_request', payload)
+		// Broadcast to all extension pages (Side Panel, etc.) to find the active agent
+		chrome.runtime.sendMessage(message).then((response) => {
+			sendResponse(response)
+		})
+		return true // async
+	}
+
 	// proxy to content script
 	chrome.tabs
 		.sendMessage(targetTabId, {

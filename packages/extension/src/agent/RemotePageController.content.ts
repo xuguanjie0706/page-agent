@@ -1,6 +1,7 @@
 /**
  * content script for RemotePageController
  */
+import { AgentEnhancer, type LLMRequestData } from '@page-agent/compat-sdk'
 import { PageController } from '@page-agent/page-controller'
 
 export function initPageController() {
@@ -20,6 +21,25 @@ export function initPageController() {
 	function getPC(): PageController {
 		if (!pageController) {
 			pageController = new PageController({ enableMask: false, viewportExpansion: 400 })
+
+			// 1. Initial enhancement (synchronous)
+			pageController = AgentEnhancer.enhanceController(pageController, {
+				onLLMRequest: async (data: LLMRequestData) => {
+					console.log('[CompatSDK] Requesting LLM repair sequence from Agent...', data)
+					return chrome.runtime.sendMessage({
+						type: 'PAGE_CONTROL',
+						action: 'heal_llm_request',
+						payload: data,
+					})
+				},
+			})
+
+			// 2. Refresh config from storage (asynchronous)
+			chrome.storage.local.get(['compatSDKConfig']).then((result) => {
+				if (result.compatSDKConfig) {
+					AgentEnhancer.updateConfig(pageController!, result.compatSDKConfig)
+				}
+			})
 		}
 		return pageController
 	}

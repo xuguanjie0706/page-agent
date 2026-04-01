@@ -8,6 +8,7 @@
         "packages/ui",
         "packages/llms",
         "packages/core",
+        "packages/compat-sdk",
         "packages/page-agent",
         "packages/mcp",
         "packages/extension",

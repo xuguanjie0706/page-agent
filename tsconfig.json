@@ -7,7 +7,8 @@
         { "path": "./packages/ui" },
         { "path": "./packages/llms" },
         { "path": "./packages/page-agent" },
-        { "path": "./packages/website" }
+        { "path": "./packages/website" },
+        { "path": "./packages/compat-sdk" }
     ],
     "include": ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx"],
     "exclude": ["node_modules", "dist", "packages/*/dist"]

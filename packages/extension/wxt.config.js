@@ -1,7 +1,10 @@
 import tailwindcss from '@tailwindcss/vite'
 import { mkdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'wxt'
 
+const __dirname = resolve(fileURLToPath(import.meta.url), '..')
 const chromeProfile = '.wxt/chrome-data'
 mkdirSync(chromeProfile, { recursive: true })
 
@@ -18,6 +21,18 @@ export default defineConfig({
 	},
 	vite: () => ({
 		plugins: [tailwindcss()],
+		resolve: {
+			alias: {
+				'@page-agent/compat-sdk': resolve(__dirname, '../compat-sdk/src/index.ts'),
+				'@page-agent/core': resolve(__dirname, '../core/src/PageAgentCore.ts'),
+				'@page-agent/llms': resolve(__dirname, '../llms/src/index.ts'),
+				'@page-agent/page-controller': resolve(
+					__dirname,
+					'../page-controller/src/PageController.ts'
+				),
+				'zod/v4': resolve(__dirname, 'node_modules/zod'),
+			},
+		},
 		define: {
 			__VERSION__: JSON.stringify(pkg.version),
 		},

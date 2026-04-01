@@ -15,7 +15,8 @@
             "@page-agent/llms": ["../llms/src/index.ts"],
             "@page-agent/page-controller": ["../page-controller/src/PageController.ts"],
             "@page-agent/core": ["../core/src/PageAgentCore.ts"],
-            "@page-agent/ui": ["../ui/src/index.ts"]
+            "@page-agent/ui": ["../ui/src/index.ts"],
+            "@page-agent/compat-sdk": ["../compat-sdk/src/index.ts"]
         }
     },
     "references": [
@@ -23,6 +24,7 @@
         { "path": "../llms" },
         { "path": "../page-controller" },
         { "path": "../core" },
-        { "path": "../ui" }
+        { "path": "../ui" },
+        { "path": "../compat-sdk" }
     ]
 }

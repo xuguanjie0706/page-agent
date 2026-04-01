@@ -1,3 +1,4 @@
+import { Reporter } from '@page-agent/compat-sdk'
 import { type AgentConfig, PageAgentCore } from '@page-agent/core'
 
 import { RemotePageController } from './RemotePageController'
@@ -92,6 +93,33 @@ export class MultiPageAgent extends PageAgentCore {
 
 				tabsController.dispose()
 			},
+		})
+
+		// --- Compatibility SDK Healing Logic ---
+		const reporter = new Reporter(this, {})
+
+		chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+			if (message.type === 'PAGE_CONTROL' && message.action === 'heal_llm_request') {
+				const { triggerIndex, fingerprint, errorMessage, rawHtmlContext, expectedText } =
+					message.payload
+				console.log('[MultiPageAgent] Handling remote heal_llm_request:', fingerprint)
+
+				// Reconstruct args array as expected by generateSequenceWithLLM
+				const args = [triggerIndex, expectedText]
+
+				reporter
+					.generateSequenceWithLLM(fingerprint, args, errorMessage || '', rawHtmlContext)
+					.then((steps) => {
+						console.log('[MultiPageAgent] LLM generated steps:', steps)
+						sendResponse(steps)
+					})
+					.catch((err) => {
+						console.error('[MultiPageAgent] Failed to generate repair sequence:', err)
+						sendResponse([])
+					})
+
+				return true // async
+			}
 		})
 	}
 }
